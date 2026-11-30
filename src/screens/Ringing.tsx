@@ -10,8 +10,8 @@ import type { FinishResult, Voice } from '../types';
 
 type Phase = 'tap' | 'ringing' | 'success';
 
-export function Ringing({ at, test, liveIn, clearLive, onClose }: { at: string; test?: boolean; liveIn: Voice | null; clearLive: () => void; onClose: () => void }) {
-  const { api, data, uid, voices, setTab } = useApp();
+export function Ringing({ at, test, previewLive, liveIn, clearLive, onClose }: { at: string; test?: boolean; previewLive?: boolean; liveIn: Voice | null; clearLive: () => void; onClose: () => void }) {
+  const { api, data, uid, voices, setTab, board } = useApp();
   const me = data.profile;
   const secs = me.challenge_seconds;
   const [phase, setPhase] = useState<Phase>(audio.unlocked ? 'ringing' : 'tap');
@@ -93,10 +93,23 @@ export function Ringing({ at, test, liveIn, clearLive, onClose }: { at: string; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveIn]);
 
+  // preview: a friend 'calls' a moment after the ring starts
+  useEffect(() => {
+    if (!previewLive || phase !== 'ringing') return;
+    const friend = data.members.find((m) => m.id !== uid) || data.profile;
+    const tm = setTimeout(() => {
+      const fake: Voice = { id: 'preview-live', group_id: '', from_user: friend.id, to_user: uid, kind: 'live', storage_path: 'preview', duration_ms: 5000, for_alarm_at: null, selected: false, used_at: null, created_at: new Date().toISOString() };
+      if (me.allow_live_autoplay) playLive(fake); else setPendingLive(fake);
+    }, 1800);
+    return () => clearTimeout(tm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
   useEffect(() => () => audio.stopAll(), []);
 
   async function playLive(v: Voice) {
     setPendingLive(null);
+    if (v.storage_path === 'preview') { audio.setDuck(0.15); setNowPlaying(v); await new Promise((r) => setTimeout(r, 5000)); setNowPlaying(null); audio.setDuck(1); return; }
     try {
       const buf = await audio.decode(await api.voiceAudio(v.storage_path));
       audio.setDuck(0.15); setNowPlaying(v);
@@ -129,108 +142,125 @@ export function Ringing({ at, test, liveIn, clearLive, onClose }: { at: string; 
   const z = zonedParts(atMs, me.timezone);
   const remain = Math.max(0, Math.ceil(secs - progress));
   const pet = data.pet;
-  const who = nowPlaying ? data.members.find((m) => m.id === nowPlaying.from_user) : null;
+  const person = (id?: string) => (id ? data.members.find((m) => m.id === id) : undefined);
+  const mmss = (ms: number | null) => { const s = Math.round((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const participants = (board?.members || []).filter((m) => m.scheduled_at);
 
   if (phase === 'tap') {
     return (
       <div className="full night center" style={{ flexDirection: 'column', gap: 20, padding: 30 }} onClick={async () => { await audio.unlock(); await requestMotionPermission(); setPhase('ringing'); }}>
         <div className="big-time" style={{ fontSize: 92 }}>{fmtClock(atMs, me.timezone)}</div>
-        <div style={{ fontWeight: 700, fontSize: 18 }}>{t('闹钟时间到了', 'It\'s time to get up')}</div>
-        <div className="btn" style={{ background: 'var(--sun)', color: 'var(--deep)', maxWidth: 260 }}>{t('点一下开始起床挑战', 'Tap to start the wake-up challenge')}</div>
+        <div style={{ fontWeight: 500, fontSize: 18 }}>{t('闹钟时间到了', "It's time to get up")}</div>
+        <div className="btn" style={{ background: 'var(--sun)', color: 'var(--deep)', maxWidth: 280, borderRadius: 14, border: '1px solid var(--olive)', fontWeight: 500 }}>{t('点一下开始起床挑战', 'Tap to start the wake-up challenge')}</div>
       </div>
     );
   }
 
   if (phase === 'success') {
     const r = result;
+    const all = !!r && r.total > 0 && r.done >= r.total;
     return (
-      <div className="full" style={{ background: 'linear-gradient(180deg, var(--peach) 0%, var(--paper) 55%)', padding: 'calc(20px + var(--safe-t)) 24px calc(28px + var(--safe-b))', alignItems: 'center', gap: 14 }}>
-        <div style={{ position: 'relative', width: 280, height: 280, marginTop: 10 }}>
-          <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--sun)', opacity: 0.85 }} />
-          {pet && <div className="bob" style={{ position: 'absolute', left: 0, right: 0, bottom: 40, display: 'flex', justifyContent: 'center' }}><PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={120} width={200} /></div>}
+      <div className="full" style={{ background: 'var(--paper)', padding: 'calc(20px + var(--safe-t)) 24px calc(24px + var(--safe-b))', alignItems: 'center', gap: 12, overflowY: 'auto' }}>
+        <div style={{ position: 'relative', width: 250, height: 250, marginTop: 6, flex: 'none' }}>
+          <svg width="250" height="250" viewBox="0 0 250 250" style={{ position: 'absolute', inset: 0 }}>
+            {Array.from({ length: 12 }).map((_, i) => { const a = (i * Math.PI) / 6; return <line key={i} x1={125 + 104 * Math.cos(a)} y1={125 + 104 * Math.sin(a)} x2={125 + 120 * Math.cos(a)} y2={125 + 120 * Math.sin(a)} stroke="var(--olive)" strokeWidth="3" strokeLinecap="round" />; })}
+            <circle cx="125" cy="125" r="94" fill="var(--sun)" stroke="var(--olive)" strokeWidth="1.5" />
+          </svg>
+          {pet && <div className="bob" style={{ position: 'absolute', left: 0, right: 0, bottom: 62, display: 'flex', justifyContent: 'center' }}><PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={104} width={170} /></div>}
         </div>
-        <div className="serif" style={{ fontSize: 56, fontStyle: 'italic', fontWeight: 300, color: 'var(--deep)', lineHeight: 1 }}>{fmtClock(Date.now(), me.timezone)}</div>
-        <div className="sub" style={{ fontWeight: 500 }}>{test ? t('试响结束 · 不计入小组', "Test done · doesn't count for the group") : t(`起床成功 · 摇了 ${secs} 秒`, `You're up · shook for ${secs}s`)}</div>
-        {!test && r && (
-          <div className="card row" style={{ width: '100%', padding: '12px 16px' }}>
-            <span className="grow" style={{ fontWeight: 700, color: 'var(--deep)' }}>{r.total && r.done >= r.total ? t(`全组 ${r.done}/${r.total} 都起来了`, `All ${r.done}/${r.total} are up`) : t(`全组 ${r.done}/${r.total} · 还在等其他人`, `${r.done}/${r.total} up · waiting for the others`)}</span>
-            {r.total > 0 && r.done >= r.total && <Icon name="check" color="var(--green)" />}
+        <div className="serif" style={{ fontSize: 54, fontStyle: 'italic', fontWeight: 300, color: 'var(--deep)', lineHeight: 1 }}>{fmtClock(Date.now(), me.timezone)}</div>
+        <div style={{ fontWeight: 500, fontSize: 16, color: 'var(--deep)' }}>{test ? t('预览结束 · 不计入小组', "Preview finished · doesn't count") : t(`起床成功 · 摇了 ${secs} 秒`, `You're up · Shook for ${secs} sec`)}</div>
+        {!test && r && r.total > 0 && (
+          <div className="row" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 0 }}>{participants.map((m, i) => <div key={m.user_id} style={{ marginLeft: i ? -6 : 0 }}><Avatar ch={m.avatar_char} color={m.avatar_color} size={28} /></div>)}</div>
+            <span style={{ fontSize: 14, fontWeight: 500 }}>{all ? t(`${r.total} 人都起来了`, `All ${r.total} members are up`) : t(`${r.done}/${r.total} 人起床 · 等其他人`, `${r.done}/${r.total} up · waiting for the others`)}</span>
+            {all && <Icon name="check" size={16} color="var(--green)" />}
           </div>
         )}
         {!test && r?.reward_granted && (
-          <div className="row" style={{ width: '100%', background: 'var(--deep)', borderRadius: 22, padding: '14px 16px', gap: 12 }}>
-            <span className="center" style={{ background: 'var(--sun)', borderRadius: 999, width: 40, height: 40 }}><Icon name="bowl" size={22} color="var(--deep)" /></span>
-            <span className="grow"><div style={{ color: 'var(--paper)', fontWeight: 700, fontSize: 17 }}>{t('+1 份共享食物', '+1 shared food')}</div><div className="cap" style={{ color: 'var(--darkMuted)' }}>{t(`已放进小组库存 · 现在 ${r.food_stock} 份`, `Added to the pantry · ${r.food_stock} now`)}</div></span>
+          <div className="row" style={{ width: '100%', background: 'var(--mint)', border: '1px solid var(--olive)', borderRadius: 14, padding: '14px 16px', gap: 12 }}>
+            <span className="center" style={{ background: 'var(--sun)', border: '1px solid var(--olive)', borderRadius: 999, width: 40, height: 40, flex: 'none' }}><Icon name="bowl" size={20} color="var(--deep)" /></span>
+            <span className="grow"><div style={{ color: 'var(--deep)', fontWeight: 700, fontSize: 16 }}>{t('+1 份食物', '+1 serving of food')}</div><div className="cap" style={{ color: 'var(--ink)' }}>{t(`已放进小组库存 · 共 ${r.food_stock} 份`, `Added to the group stash · ${r.food_stock} total`)}</div></span>
           </div>
         )}
         <div className="spacer" />
-        {pet && !test && (r?.food_stock ?? 0) > 0 && <button className="btn primary" onClick={() => { setTab('pet'); onClose(); }}>{t(`去喂${pet.name}`, `Feed ${pet.name}`)}</button>}
-        <button className="btn secondary" onClick={() => { setTab('group'); onClose(); }}>{t('回到小组', 'Back to group')}</button>
+        {pet && !test && (r?.food_stock ?? 0) > 0 && <button className="btn primary" style={{ width: '100%' }} onClick={() => { setTab('pet'); onClose(); }}>{t(`去喂${pet.name}`, `Feed ${pet.name}`)}</button>}
+        <button className="btn white" style={{ width: '100%', border: '1px solid var(--olive)' }} onClick={() => { setTab('group'); onClose(); }}>{t('回到小组', 'Back to group')}</button>
       </div>
     );
   }
 
-  const RS = 230;
+  const RS = 220;
+  const live = pendingLive || (nowPlaying?.kind === 'live' ? nowPlaying : null);
+  const lp = person(live?.from_user);
+  const rec = nowPlaying && nowPlaying.kind !== 'live' ? nowPlaying : null;
+  const rp = person(rec?.from_user);
   return (
-    <div className="full night" style={{ padding: 'calc(16px + var(--safe-t)) 24px 0', alignItems: 'center', gap: 16, overflow: 'hidden' }}>
+    <div className="full night" style={{ padding: 'calc(16px + var(--safe-t)) 22px 0', alignItems: 'center', gap: 14, overflow: 'hidden' }}>
       <div className="row" style={{ width: '100%' }}>
         <span className="row grow" style={{ gap: 6, fontSize: 13, color: 'var(--darkMuted)', fontWeight: 500 }}><Icon name="alarm" size={16} color="var(--darkMuted)" />
-          {test ? t('试响', 'Test ring') : t(`${wkName(z.wd)} ${mdLabel(z.m, z.d)}`, `${wkName(z.wd)}, ${mdLabel(z.m, z.d)}`)}</span>
-        <button className="icon-btn" aria-label="stop" onClick={() => setConfirmStop(true)}><Icon name="x" size={16} color="var(--darkMuted)" /></button>
+          {test ? t('预览', 'Preview') : t(`${wkName(z.wd)} ${mdLabel(z.m, z.d)}`, `${wkName(z.wd)}, ${mdLabel(z.m, z.d)}`)}</span>
+        <button className="icon-btn" aria-label="stop" onClick={() => (test ? skip() : setConfirmStop(true))}><Icon name="x" size={16} color="var(--darkMuted)" /></button>
       </div>
-      <div className="big-time" style={{ fontSize: 92 }}>{fmtClock(atMs, me.timezone)}</div>
+      <div className="big-time" style={{ fontSize: 88 }}>{fmtClock(atMs, me.timezone)}</div>
 
-      {pendingLive ? (
-        <div className="col" style={{ width: '100%', background: 'var(--orange)', borderRadius: 24, padding: '14px 16px', gap: 10 }}>
+      {live ? (
+        // LIVE: a friend is talking right now — warm, loud, interactive
+        <div className="col" style={{ width: '100%', background: 'var(--orange)', border: '1px solid var(--olive)', borderRadius: 18, padding: '12px 14px', gap: 8, color: 'var(--deep)' }}>
           <div className="row" style={{ gap: 12 }}>
-            {(() => { const p = data.members.find((m) => m.id === pendingLive.from_user); return p ? <Avatar ch={p.avatar_char} color={p.avatar_color} size={40} ring={2} ringColor="deep" /> : null; })()}
-            <span className="grow"><div style={{ fontSize: 11, fontWeight: 600, color: 'var(--danger)', letterSpacing: '.08em' }}>● LIVE</div>
-              <div style={{ fontWeight: 700, color: 'var(--deep)' }}>{t(`${data.members.find((m) => m.id === pendingLive.from_user)?.nickname || '朋友'}正在叫你起床`, `${data.members.find((m) => m.id === pendingLive.from_user)?.nickname || 'A friend'} is waking you up`)}</div></span>
-            <button className="pill" style={{ background: 'var(--deep)', color: 'var(--paper)', fontWeight: 700, padding: '10px 16px' }} onClick={() => playLive(pendingLive)}><Icon name="phone" size={16} />{t('接听', 'Answer')}</button>
+            {lp && <Avatar ch={lp.avatar_char} color={lp.avatar_color} size={42} ring={2} ringColor="deep" />}
+            <span className="grow col" style={{ gap: 2 }}>
+              <span className="row" style={{ gap: 6 }}><span className="chip" style={{ background: 'var(--danger)', color: 'var(--white)', fontWeight: 700, letterSpacing: '.06em' }}>● LIVE</span>
+                <span className="cap" style={{ color: 'var(--deep)' }}>{pendingLive ? t('正在呼叫', 'Calling now') : t('正在说话', 'Speaking now')}</span></span>
+              <span style={{ fontWeight: 700, fontSize: 15 }}>{t(`${lp?.nickname || '朋友'}在叫你起床`, `${lp?.nickname || 'A friend'} is waking you up`)}</span>
+            </span>
+            {pendingLive && <button className="pill" style={{ background: 'var(--deep)', color: 'var(--paper)', fontWeight: 700, padding: '10px 14px' }} onClick={() => playLive(pendingLive)}><Icon name="phone" size={15} />{t('接听', 'Answer')}</button>}
           </div>
-          <Wave bars={26} height={30} color="rgba(30,61,49,.55)" seed={Math.floor(now / 200) % 40} />
+          <Wave bars={28} height={26} color="var(--deep)" seed={Math.floor(now / 150) % 40} level={pendingLive ? 0.35 : 1} />
         </div>
       ) : (
-        <div className="row" style={{ width: '100%', background: 'var(--darkCard)', borderRadius: 22, padding: '12px 16px 12px 12px', gap: 12 }}>
-          {who ? <Avatar ch={who.avatar_char} color={who.avatar_color} size={40} /> : <span className="center" style={{ width: 40, height: 40, borderRadius: 999, background: 'var(--darkLine)' }}><Icon name="sun" size={20} color="var(--sun)" /></span>}
-          <div className="grow col" style={{ gap: 4 }}>
-            <span style={{ fontWeight: 700, fontSize: 14 }}>{who ? (nowPlaying?.kind === 'live' ? t(`${who.nickname}的实时叫醒`, `${who.nickname} · live`) : nowPlaying?.kind === 'favorite' ? t(`${who.nickname}的常用音效`, `${who.nickname}'s wake-up sound`) : t(`${who.nickname}的明早语音`, `${who.nickname}'s morning voice`)) : t('晨露', 'Morning Dew')}</span>
-            <Wave bars={20} height={22} color="var(--sun)" seed={Math.floor(now / 180) % 40} level={shaking ? 0.2 : 0.9} />
+        // RECORDED: a message left last night — calm, tape-like
+        <div className="row" style={{ width: '100%', background: 'var(--darkCard)', border: '1px solid var(--darkLine)', borderRadius: 18, padding: '12px 14px 12px 12px', gap: 12 }}>
+          {rp ? <Avatar ch={rp.avatar_char} color={rp.avatar_color} size={40} /> : <span className="center" style={{ width: 40, height: 40, borderRadius: 999, background: 'var(--darkLine)', flex: 'none' }}><Icon name="sun" size={20} color="var(--sun)" /></span>}
+          <div className="grow col" style={{ gap: 5 }}>
+            <span className="row" style={{ gap: 8 }}>
+              <span style={{ fontWeight: 500, fontSize: 14 }} className="grow">{rec ? (rec.kind === 'favorite' ? t(`${rp?.nickname || '朋友'}的收藏声音`, `Saved sound from ${rp?.nickname || 'a friend'}`) : t(`${rp?.nickname || '朋友'}的语音留言`, `Voice message from ${rp?.nickname || 'a friend'}`)) : t('晨露', 'Morning Dew')}</span>
+              {rec && <span className="num" style={{ fontSize: 13, color: 'var(--darkMuted)' }}>{mmss(rec.duration_ms)}</span>}
+            </span>
+            <span className="row" style={{ gap: 8 }}>
+              <span className="chip" style={{ border: '1px solid var(--darkLine)', color: 'var(--darkMuted)' }}><Icon name={rec ? 'mic' : 'volume'} size={11} color="var(--darkMuted)" />{rec ? t('录音', 'Recorded') : t('铃声', 'Tone')}</span>
+              <span className="grow"><Wave bars={18} height={18} color="var(--sun)" seed={Math.floor(now / 220) % 40} level={shaking ? 0.2 : 0.8} /></span>
+            </span>
           </div>
         </div>
       )}
 
-      <div style={{ position: 'relative', width: RS, height: RS, flex: 'none' }} className={shaking ? 'shaking' : ''}>
-        <svg width={RS + 60} height={RS + 60} style={{ position: 'absolute', left: -30, top: -30, opacity: shaking ? 1 : 0.5 }}>
-          {[0, 1].map((k) => { const r = RS / 2 + 16 + k * 12; const c = (RS + 60) / 2; const a = 0.45 - k * 0.06;
-            const arc = (a0: number, a1: number) => `M ${c + r * Math.cos(a0)} ${c + r * Math.sin(a0)} A ${r} ${r} 0 0 1 ${c + r * Math.cos(a1)} ${c + r * Math.sin(a1)}`;
-            return <g key={k} stroke="var(--sun)" strokeOpacity={k ? 0.3 : 0.6} strokeWidth={2.5} fill="none" strokeLinecap="round"><path d={arc(-a, a)} /><path d={arc(Math.PI - a, Math.PI + a)} /></g>; })}
-        </svg>
+      <div style={{ position: 'relative', width: RS, height: RS, flex: 'none', marginTop: 6 }} className={shaking ? 'shaking' : ''}>
         <ProgressArc size={RS} pct={progress / secs} color="var(--sun)" track="var(--darkLine)" />
         <div className="center" style={{ position: 'absolute', inset: 0, flexDirection: 'column' }}>
-          <span className="serif" style={{ fontSize: 76, lineHeight: 1 }}>{remain}</span><span className="cap" style={{ color: 'var(--darkMuted)' }}>{t('秒', 'sec')}</span>
+          <span className="serif" style={{ fontSize: 72, lineHeight: 1 }}>{remain}</span><span className="cap" style={{ color: 'var(--darkMuted)' }}>{t('秒', 'sec')}</span>
         </div>
       </div>
-      <div className="row" style={{ gap: 8, color: 'var(--sun)', fontWeight: 700, fontSize: 17 }}><Icon name="vibrate" size={20} color="var(--sun)" />{t('摇一摇', 'Shake!')}</div>
-      <span className="pill" style={{ background: 'var(--darkCard)', color: 'var(--darkMuted)', fontSize: 12 }}>
-        <Icon name="volume" size={14} color="var(--darkMuted)" />{shaking ? t('有效摇动 · 铃声已调低', 'Good shaking · ring turned down') : decaying ? t('停摇了，进度在回退', 'You stopped — progress is slipping') : t('摇动手机，摇满就关掉闹钟', 'Shake your phone to turn the alarm off')}</span>
+      <div className="row" style={{ gap: 8, color: 'var(--sun)', fontWeight: 500, fontSize: 17 }}><Icon name="vibrate" size={20} color="var(--sun)" />{t('摇动手机', 'Shake your phone')}</div>
+      <div className="cap" style={{ color: 'var(--darkMuted)' }}>{shaking ? t('有效摇动 · 铃声已调低', 'Good shaking · ring turned down') : decaying ? t('停摇了，进度在回退', 'You stopped — progress is slipping') : t('摇满就关掉闹钟', 'Fill the ring to turn the alarm off')}</div>
       {noMotion && (
         <button className="pill" style={{ background: 'var(--darkLine)', color: 'var(--paper)', padding: '10px 16px', touchAction: 'none', userSelect: 'none' }}
           onPointerDown={() => { simHold.current = true; }} onPointerUp={() => { simHold.current = false; }} onPointerLeave={() => { simHold.current = false; }}>
-          {t('这台设备没有运动传感器 · 按住模拟摇动', 'No motion sensor here · hold to simulate shaking')}</button>
+          {t('这台设备没有运动传感器 · 按住模拟摇动', 'No motion sensor · hold to simulate shaking')}</button>
       )}
+      {test && <button className="pill" style={{ background: 'var(--white)', color: 'var(--deep)', padding: '10px 20px', fontSize: 15 }} onClick={skip}>{t('结束预览', 'Finish preview')}</button>}
       <div className="spacer" />
-      <div style={{ position: 'relative', width: '100%', height: 130, flex: 'none' }}>
-        <div style={{ position: 'absolute', left: -90, right: -90, top: 50, height: 200, borderRadius: '50%', background: 'var(--darkCard)' }} />
-        {pet && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, display: 'flex', justifyContent: 'center' }}><PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={80} width={120} /></div>}
+      <div style={{ position: 'relative', width: '100%', height: 110, flex: 'none' }}>
+        <div style={{ position: 'absolute', left: -90, right: -90, top: 46, height: 200, borderRadius: '50%', background: 'var(--darkCard)' }} />
+        {pet && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, display: 'flex', justifyContent: 'center' }}><PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={72} width={110} /></div>}
       </div>
 
       {confirmStop && (
         <Dialog onClose={() => setConfirmStop(false)}>
-          <div className="h2" style={{ fontSize: 20 }}>{t('停止并跳过这次闹钟？', 'Stop and skip this alarm?')}</div>
-          <div className="sub" style={{ lineHeight: 1.6 }}>{test ? t('这是试响，不会计入小组。', "This is a test ring — it won't count.") : t(`今天会记为未完成，${pet?.name || '伙伴'}今天可能吃不上饭。`, `Today will count as not done, and ${pet?.name || 'your buddy'} may go without food.`)}</div>
+          <div className="h2" style={{ fontSize: 20 }}>{t('跳过这次起床？', 'Skip this wake-up?')}</div>
+          <div className="sub" style={{ lineHeight: 1.6, color: 'var(--ink)' }}>{t('你会错过今天的打卡和食物奖励。', "You'll miss today's check-in and food reward.")}</div>
           <button className="btn primary" style={{ marginTop: 6 }} onClick={() => setConfirmStop(false)}>{t('继续摇', 'Keep shaking')}</button>
-          <button className="btn ghost" onClick={skip}>{t('停止并跳过', 'Stop and skip')}</button>
+          <button className="btn ghost" onClick={skip}>{t('跳过闹钟', 'Skip alarm')}</button>
         </Dialog>
       )}
     </div>

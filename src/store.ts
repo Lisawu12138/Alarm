@@ -26,7 +26,7 @@ export interface Ctx {
   member: (id: string | null | undefined) => Profile | undefined;
   armed: boolean;
   arm: (on: boolean) => Promise<void>;
-  testRing: () => void;
+  testRing: (live?: boolean) => void;
 }
 
 export const AppCtx = createContext<Ctx>(null as unknown as Ctx);

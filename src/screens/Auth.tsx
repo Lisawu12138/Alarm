@@ -1,12 +1,34 @@
-import { t } from '../i18n';
-import { LangSwitch } from './Settings';
 import { useState } from 'react';
 import { api } from '../api';
-import { PetSprite } from '../components/ui';
+import { Icon, PetSprite } from '../components/ui';
 import { localTz } from '../lib/time';
+import { t } from '../i18n';
+import { LangSwitch } from './Settings';
+
+function Sunrise() {
+  // sun dome with rays, drawn to the full width of the screen
+  const rays = Array.from({ length: 9 }, (_, i) => -80 + i * 20);
+  return (
+    <svg viewBox="0 0 390 120" width="100%" style={{ display: 'block', marginBottom: -1 }} preserveAspectRatio="none">
+      {rays.map((a) => {
+        const r = (a * Math.PI) / 180;
+        const cx = 195, cy = 250, r0 = 196, r1 = 214;
+        const x0 = cx + r0 * Math.sin(r), y0 = cy - r0 * Math.cos(r), x1 = cx + r1 * Math.sin(r), y1 = cy - r1 * Math.cos(r);
+        return <line key={a} x1={x0} y1={y0 - 8} x2={x1} y2={y1 - 8} stroke="var(--olive)" strokeWidth="5" strokeLinecap="round" />;
+      })}
+      {rays.map((a) => {
+        const r = (a * Math.PI) / 180;
+        const cx = 195, cy = 250, r0 = 196, r1 = 214;
+        const x0 = cx + r0 * Math.sin(r), y0 = cy - r0 * Math.cos(r), x1 = cx + r1 * Math.sin(r), y1 = cy - r1 * Math.cos(r);
+        return <line key={'i' + a} x1={x0} y1={y0 - 8} x2={x1} y2={y1 - 8} stroke="var(--sun)" strokeWidth="3" strokeLinecap="round" />;
+      })}
+      <path d="M -10 120 C 60 40, 140 50, 195 50 S 330 40, 400 120 Z" fill="var(--sun)" stroke="var(--olive)" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [mode, setMode] = useState<'home' | 'login' | 'signup'>('home');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [nick, setNick] = useState('');
@@ -16,7 +38,7 @@ export function AuthScreen() {
 
   const submit = async () => {
     setErr('');
-    if (!email.includes('@')) return setErr(t('邮箱格式不对', 'That email doesn\'t look right'));
+    if (!email.includes('@')) return setErr(t('邮箱格式不对', "That email doesn't look right"));
     if (pw.length < 6) return setErr(t('密码至少 6 位', 'Password needs at least 6 characters'));
     if (mode === 'signup' && !nick.trim()) return setErr(t('起个昵称吧', 'Pick a nickname'));
     setBusy(true);
@@ -28,37 +50,56 @@ export function AuthScreen() {
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
+  const google = async () => {
+    setErr('');
+    try { await api.signInWithGoogle(); } catch (e) { setErr((e as Error).message); }
+  };
 
   return (
-    <div className="screen" style={{ gap: 18 }}>
-      <div style={{ position: 'relative', height: 300, flex: 'none', zIndex: 0 }}>
-        <div style={{ position: 'absolute', width: 230, height: 230, borderRadius: '50%', background: 'var(--sun)', right: -10, top: 10, opacity: 0.9 }} />
-        <div style={{ position: 'absolute', width: 560, height: 200, borderRadius: '50%', background: 'var(--mint)', left: -110, top: 220 }} />
-        <h1 className="serif" style={{ position: 'absolute', left: 0, top: 24, margin: 0, fontWeight: 300, fontStyle: 'italic', fontSize: 54, lineHeight: 1, color: 'var(--deep)', letterSpacing: '-.03em' }}>Project<br />Alarm</h1>
-        <div style={{ position: 'absolute', left: 2, top: 150, fontWeight: 700, fontSize: 17, lineHeight: 1.6, color: 'var(--deep)', maxWidth: 200 }}>{t('和朋友一起早起，', 'Wake up with friends,')}<br />{t('一起养大一只小伙伴', 'raise a little buddy together')}</div>
-        <div style={{ position: 'absolute', right: 26, top: 168 }} className="bob"><PetSprite species="frog" stage={3} height={96} /></div>
-        <div style={{ position: 'absolute', left: 40, top: 250 }}><PetSprite species="frog" stage={1} height={34} /></div>
-      </div>
-      {sent ? (
-        <div className="card pad col" style={{ gap: 8 }}>
-          <div className="h3">{t('去邮箱点一下确认链接', 'Check your inbox and tap the confirmation link')}</div>
-          <div className="sub">{t('确认后回到这里登录就行。', 'Then come back here and log in.')}</div>
-          <button className="btn secondary sm" onClick={() => { setSent(false); setMode('login'); }}>{t('去登录', 'Go to log in')}</button>
-        </div>
-      ) : (
-        <>
-          <LangSwitch />
-          <div className="seg">
-            <button className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>{t('注册', 'Sign up')}</button>
-            <button className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>{t('登录', 'Log in')}</button>
+    <div className="screen" style={{ padding: 0, gap: 0 }}>
+      <div className="row" style={{ justifyContent: 'flex-end', padding: 'calc(14px + var(--safe-t)) 20px 0' }}><LangSwitch /></div>
+      <div className="center col" style={{ flex: 1, minHeight: 150, gap: 0 }}>
+        {mode === 'home' ? (
+          <div className="bob" style={{ marginTop: 40 }}><PetSprite species="frog" stage={1} height={40} /></div>
+        ) : (
+          <div className="col" style={{ alignItems: 'center', gap: 10 }}>
+            <PetSprite species="frog" stage={1} height={34} />
+            <div className="h1" style={{ fontFamily: 'var(--round)', fontWeight: 600 }}>{mode === 'signup' ? t('创建账号', 'Create an account') : t('邮箱登录', 'Email login')}</div>
           </div>
-          {mode === 'signup' && <label className="field"><input placeholder={t('昵称（朋友看到的名字）', 'Nickname (what friends see)')} value={nick} maxLength={10} onChange={(e) => setNick(e.target.value)} /></label>}
-          <label className="field"><input placeholder={t('邮箱', 'Email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label className="field"><input placeholder={t('密码（至少 6 位）', 'Password (6+ characters)')} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></label>
-          {err && <div className="err">{err}</div>}
-          <button className="btn primary" disabled={busy} onClick={submit}>{mode === 'signup' ? t('开始', 'Get started') : t('登录', 'Log in')}</button>
-        </>
-      )}
+        )}
+      </div>
+      <Sunrise />
+      <div style={{ background: 'var(--sun)', padding: '0 28px calc(22px + var(--safe-b))', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {sent ? (
+          <div className="col" style={{ gap: 10, alignItems: 'center', textAlign: 'center', padding: '10px 0' }}>
+            <div className="h3" style={{ fontWeight: 700 }}>{t('去邮箱点一下确认链接', 'Check your inbox and tap the confirmation link')}</div>
+            <div className="sub" style={{ color: 'var(--ink)' }}>{t('确认后回到这里登录就行。', 'Then come back here and log in.')}</div>
+            <button className="btn primary square sm" onClick={() => { setSent(false); setMode('login'); }}>{t('去登录', 'Go to log in')}</button>
+          </div>
+        ) : mode === 'home' ? (
+          <>
+            <button className="btn primary square" onClick={() => setMode('login')}><Icon name="send" size={18} />{t('邮箱登录', 'Log in with email')}</button>
+            <button className="btn secondary square" style={{ borderColor: 'var(--oliveSoft)' }} onClick={google}>
+              <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+              {t('用 Google 登录', 'Log in with Google')}</button>
+            {err && <div className="err tc">{err}</div>}
+            <div className="tc" style={{ fontSize: 13, marginTop: 10 }}>{t('还没有账号？', "Don't have an account?")} <button className="link" onClick={() => setMode('signup')}>{t('注册', 'Sign up')}</button></div>
+            <div className="tc" style={{ fontSize: 11, lineHeight: 1.5 }}>{t('继续即表示你同意服务条款和隐私政策。', 'By continuing, you agree to our Terms of Service and Privacy Policy.')}</div>
+          </>
+        ) : (
+          <>
+            {mode === 'signup' && <label className="field"><input placeholder={t('昵称（朋友看到的名字）', 'Nickname (what friends see)')} value={nick} maxLength={10} onChange={(e) => setNick(e.target.value)} /></label>}
+            <label className="field"><input placeholder={t('邮箱', 'Email')} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <label className="field"><input placeholder={t('密码（至少 6 位）', 'Password (6+ characters)')} type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></label>
+            {err && <div className="err">{err}</div>}
+            <button className="btn primary square" disabled={busy} onClick={submit}>{mode === 'signup' ? t('注册并开始', 'Sign up') : t('登录', 'Log in')}</button>
+            <div className="row" style={{ justifyContent: 'space-between', fontSize: 14, fontWeight: 500, padding: '4px 4px 0' }}>
+              <button onClick={() => { setMode('home'); setErr(''); }}>{t('返回', 'Back')}</button>
+              <button onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setErr(''); }}>{mode === 'signup' ? t('已有账号？登录', 'Have an account? Log in') : t('没有账号？注册', 'New here? Sign up')}</button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

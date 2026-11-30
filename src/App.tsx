@@ -31,7 +31,7 @@ export default function App() {
   const [tab, setTab] = useState<'group' | 'alarm' | 'pet'>('group');
   const [toastMsg, setToast] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
-  const [ringing, setRinging] = useState<{ at: string; test?: boolean } | null>(null);
+  const [ringing, setRinging] = useState<{ at: string; test?: boolean; live?: boolean } | null>(null);
   const [liveIn, setLiveIn] = useState<Voice | null>(null);
   const toastTimer = useRef<number>();
 
@@ -111,7 +111,7 @@ export default function App() {
     tab, setTab,
     member: (id) => data.members.find((m) => m.id === id),
     armed, arm,
-    testRing: () => { audio.unlock(); setRinging({ at: new Date().toISOString(), test: true }); },
+    testRing: (live?: boolean) => { audio.unlock(); setRinging({ at: new Date().toISOString(), test: true, live }); },
   } : null;
 
   if (uid === undefined) return <div className="app"><div className="loading">…</div></div>;
@@ -140,7 +140,7 @@ export default function App() {
       <div className="app" key={lang}>
         {body}
         {ringing && (
-          <Ringing at={ringing.at} test={ringing.test} liveIn={liveIn} clearLive={() => setLiveIn(null)}
+          <Ringing at={ringing.at} test={ringing.test} previewLive={ringing.live} liveIn={liveIn} clearLive={() => setLiveIn(null)}
             onClose={() => { if (!ringing.test) markHandled(ringing.at); setRinging(null); reloadBoard(); reload(); }} />
         )}
         {!ringing && liveIn && (

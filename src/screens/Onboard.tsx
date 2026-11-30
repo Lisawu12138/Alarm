@@ -7,9 +7,11 @@ import type { GroupPreview } from '../types';
 
 export function CodeBoxes({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
-    <label style={{ position: 'relative', display: 'flex', gap: 6 }}>
+    <label style={{ position: 'relative', display: 'flex', gap: 7 }}>
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="code-box" style={{ borderColor: value.length === 6 ? 'var(--green)' : i === value.length ? 'var(--green)' : undefined }}>{value[i] || ''}</div>
+        <div key={i} className="code-box" style={i === value.length ? { borderWidth: 1.5, borderColor: 'var(--green)' } : undefined}>
+          {value[i] || (i === value.length ? <span style={{ width: 2, height: 24, background: 'var(--deep)' }} /> : '')}
+        </div>
       ))}
       <input className="code-input" autoFocus={autoFocus} value={value} maxLength={6} autoCapitalize="characters" autoComplete="off"
         onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} />
@@ -24,9 +26,20 @@ export function TzSelect({ value, onChange }: { value: string; onChange: (v: str
       <Icon name="globe" size={18} color="var(--green)" />
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {!list.includes(value) && <option value={value}>{tzLabel(value)}</option>}
-        {list.map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}（{tzLabel(t).split(' · ')[1]}）</option>)}
+        {list.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')} ({tzLabel(z).split(' · ')[1]})</option>)}
       </select>
     </label>
+  );
+}
+
+/** Lily pad with a little notch */
+export function LilyPad({ width = 320, color = 'var(--mint)' }: { width?: number; color?: string }) {
+  const h = width * 0.26;
+  return (
+    <svg width={width} height={h} viewBox="0 0 320 84" style={{ display: 'block' }}>
+      <path d="M160 6 C250 6 316 24 316 44 C316 64 250 80 160 80 C120 80 92 77 72 72 L94 50 L56 68 C26 60 4 52 4 44 C4 24 70 6 160 6 Z" fill={color} stroke="var(--olive)" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M160 44 L108 66 M160 44 L230 70 M160 44 L262 22 M160 44 L118 16" stroke="var(--olive)" strokeOpacity=".18" strokeWidth="1" />
+    </svg>
   );
 }
 
@@ -57,61 +70,61 @@ export function Onboard() {
     <div className="screen">
       <BackHeader title={t('创建小组', 'Create a group')} onBack={() => setMode('start')} />
       <div className="col" style={{ gap: 8 }}><div className="label">{t('组名', 'Group name')}</div>
-        <label className="field"><input value={name} maxLength={20} placeholder={t('比如：早八互助会', 'e.g. Early Birds Club')} onChange={(e) => setName(e.target.value)} /></label></div>
+        <label className="field"><input value={name} maxLength={20} placeholder={t('比如：早八互助会', 'e.g. Early Birds')} onChange={(e) => setName(e.target.value)} /></label></div>
       <div className="col" style={{ gap: 8 }}><div className="label">{t('小组时区', 'Group time zone')}</div><TzSelect value={tz} onChange={setTz} />
-        <div className="cap">{t('每晚 22:00（按这个时区）结算一天：全组起床就发食物，没人喂伙伴就会饿。之后可以在小组信息里改。', 'Each day closes at 10 PM in this time zone: if everyone woke up you get food, and if nobody fed your buddy it goes hungry. You can change this later in group info.')}</div></div>
+        <div className="cap" style={{ lineHeight: 1.6 }}>{t('每晚 22:00（按这个时区）结算一天：全组起床就发食物，没人喂伙伴就会饿。之后可以在小组信息里改。', 'Each day closes at 10 PM in this time zone: if everyone wakes up you get food, and if nobody feeds your companion it goes hungry. You can change this later.')}</div></div>
       <div className="spacer" />
-      <button className="btn primary" disabled={!name.trim() || busy} onClick={() => run(() => api.createGroup(name.trim(), tz))}>{t('创建', 'Create')}</button>
+      <button className="btn mint" disabled={!name.trim() || busy} onClick={() => run(() => api.createGroup(name.trim(), tz))}>{t('创建', 'Create')}</button>
     </div>
   );
 
   if (mode === 'join') return (
     <div className="screen">
-      <BackHeader title={t('用邀请码加入', 'Join with a code')} onBack={() => setMode('start')} />
+      <BackHeader title={t('用邀请码加入', 'Join with an invite code')} onBack={() => setMode('start')} />
       <CodeBoxes value={code} onChange={setCode} autoFocus />
-      {preview === null && <div className="err">{t('没有找到这个邀请码', 'Couldn\'t find that invite code')}</div>}
+      {preview === null && <div className="err">{t('没有找到这个邀请码', "Couldn't find that invite code")}</div>}
       {preview && (
         <>
-          <div className="row" style={{ gap: 6, color: 'var(--green)', fontSize: 13 }}><Icon name="check" size={16} />{t('找到了这个小组', 'Found it')}</div>
-          <div className="soft col" style={{ padding: 20, gap: 14, position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', width: 150, height: 150, borderRadius: '50%', background: 'var(--peach)', opacity: 0.6, right: -50, top: -60 }} />
-            <div className="h1" style={{ position: 'relative' }}>{preview.name}</div>
+          <div className="row round" style={{ gap: 6, color: 'var(--green)', fontSize: 13, fontWeight: 500 }}><Icon name="check" size={15} />{t('找到了这个小组', 'Group found')}</div>
+          <div className="soft col" style={{ padding: '20px 20px', gap: 14 }}>
+            <div className="h1" style={{ fontSize: 26 }}>{preview.name}</div>
             <div className="row">
-              <div className="row" style={{ gap: 0 }}>{preview.members.map((m, i) => <div key={i} style={{ marginLeft: i ? -10 : 0 }}><Avatar ch={m.avatar_char} color={m.avatar_color} size={38} ring={3} ringColor="soft" /></div>)}</div>
-              <span className="sub">{t(`${preview.members.length} 位成员`, `${preview.members.length} members`)}</span>
+              <div className="row" style={{ gap: 0 }}>{preview.members.map((m, i) => <div key={i} style={{ marginLeft: i ? -8 : 0 }}><Avatar ch={m.avatar_char} color={m.avatar_color} size={38} /></div>)}</div>
+              <span className="round" style={{ fontSize: 14, fontWeight: 600 }}>{t(`${preview.members.length} 位成员`, `${preview.members.length} members`)}</span>
             </div>
-            <div className="card list">
-              <div className="list-row"><Icon name="globe" size={18} color="var(--green)" /><span className="grow">{t('小组时区', 'Group time zone')}</span><span className="sub">{tzLabel(preview.timezone)}</span></div>
-              <div className="list-row"><Icon name="paw" size={18} color={preview.pet ? 'var(--green)' : 'var(--muted)'} /><span className="grow">{t('共养伙伴', 'Shared buddy')}</span>
-                {preview.pet ? <span className="row" style={{ gap: 6 }}><PetSprite species={preview.pet.species} stage={1} height={22} /><span className="sub">{preview.pet.name}</span></span> : <span className="sub">{t('还没有，入组后一起领养', 'None yet')}</span>}</div>
+            <div className="card list" style={{ borderRadius: 14 }}>
+              <div className="list-row" style={{ padding: '12px 14px' }}><Icon name="globe" size={18} color="var(--green)" /><span className="grow" style={{ fontWeight: 500 }}>{t('时区', 'Time zone')}</span><span className="sub">{tzLabel(preview.timezone)}</span></div>
+              <div className="list-row" style={{ padding: '12px 14px' }}><Icon name="paw" size={18} color="var(--green)" /><span className="grow" style={{ fontWeight: 500 }}>{t('宠物', 'Pet')}</span>
+                {preview.pet ? <span className="row" style={{ gap: 6 }}><PetSprite species={preview.pet.species} stage={1} height={22} /><span className="sub">{preview.pet.name}</span></span> : <span className="sub">{t('入组后一起领养', 'Adopt after joining')}</span>}</div>
             </div>
           </div>
         </>
       )}
       <div className="spacer" />
-      <button className="btn primary" disabled={!preview || busy} onClick={() => run(() => api.joinGroup(code))}>{preview ? t(`加入${preview.name}`, `Join ${preview.name}`) : t('加入', 'Join')}</button>
+      <button className="btn mint" disabled={!preview || busy} onClick={() => run(() => api.joinGroup(code))}>{preview ? t(`加入${preview.name}`, `Join ${preview.name}`) : t('加入', 'Join')}</button>
     </div>
   );
 
   return (
     <div className="screen" style={{ gap: 14 }}>
-      <div style={{ position: 'relative', height: 360, flex: 'none', zIndex: 0 }}>
-        <div style={{ position: 'absolute', width: 250, height: 250, borderRadius: '50%', background: 'var(--sun)', right: -20, top: 30, opacity: 0.9 }} />
-        <div style={{ position: 'absolute', width: 560, height: 220, borderRadius: '50%', background: 'var(--mint)', left: -110, top: 250 }} />
-        <h1 className="serif" style={{ position: 'absolute', left: 0, top: 24, margin: 0, fontWeight: 300, fontStyle: 'italic', fontSize: 52, lineHeight: 1, color: 'var(--deep)' }}>{t('你好，', 'Hello,')}<br />{data.profile.nickname}</h1>
-        <div style={{ position: 'absolute', left: 2, top: 150, fontWeight: 700, fontSize: 17, lineHeight: 1.6, color: 'var(--deep)' }}>{t('先找到一起早起的人', 'First, find your wake-up crew')}</div>
-        <div style={{ position: 'absolute', right: 30, top: 186 }} className="bob"><PetSprite species="frog" stage={3} height={100} /></div>
-        <div style={{ position: 'absolute', left: 50, top: 290 }}><PetSprite species="frog" stage={1} height={34} /></div>
+      <div className="col" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18, minHeight: 330 }}>
+        <div style={{ position: 'relative', width: 320, height: 150 }}>
+          <div style={{ position: 'absolute', left: 0, bottom: 0 }}><LilyPad width={320} /></div>
+          <div style={{ position: 'absolute', left: 34, bottom: 34 }}><PetSprite species="frog" stage={1} height={34} /></div>
+          <div className="bob" style={{ position: 'absolute', right: 34, bottom: 30 }}><PetSprite species="frog" stage={3} height={98} /></div>
+        </div>
+        <div className="tc" style={{ fontSize: 15, lineHeight: 1.7, marginTop: 40 }}>
+          {t(`你好，${data.profile.nickname}。`, 'Wake up with friends.')}<br />{t('和朋友一起早起，一起养大一只小伙伴。', 'Raise a little companion together.')}
+        </div>
       </div>
-      <div className="spacer" />
-      <button className="row" onClick={() => setMode('create')} style={{ background: 'var(--deep)', borderRadius: 26, padding: 18, gap: 14, textAlign: 'left' }}>
-        <span className="center" style={{ background: 'var(--sun)', borderRadius: 999, width: 42, height: 42 }}><Icon name="plus" size={22} color="var(--deep)" /></span>
-        <span className="grow"><div style={{ color: 'var(--paper)', fontWeight: 700, fontSize: 17 }}>{t('创建小组', 'Create a group')}</div><div className="cap" style={{ color: 'var(--darkMuted)' }}>{t('建好后邀请朋友加入', 'Then invite your friends')}</div></span>
-        <Icon name="chevRight" color="var(--darkMuted)" />
+      <button className="row" onClick={() => setMode('create')} style={{ background: 'var(--mint)', border: '1px solid var(--olive)', borderRadius: 14, padding: '18px 18px', gap: 14, textAlign: 'left' }}>
+        <span className="center" style={{ background: 'var(--sun)', borderRadius: 999, width: 40, height: 40 }}><Icon name="plus" size={22} color="var(--deep)" /></span>
+        <span className="grow"><div className="round" style={{ fontWeight: 600, fontSize: 17, color: 'var(--deep)' }}>{t('创建小组', 'Create a group')}</div><div className="cap" style={{ color: 'var(--ink)' }}>{t('建好后邀请朋友加入', 'Invite friends after setup.')}</div></span>
+        <Icon name="chevRight" color="var(--deep)" />
       </button>
-      <button className="card col" onClick={() => setMode('join')} style={{ padding: '16px 18px', gap: 12, textAlign: 'left' }}>
-        <div className="row"><span className="h3 grow" style={{ fontSize: 17 }}>{t('用邀请码加入', 'Join with a code')}</span><Icon name="chevRight" color="var(--muted)" /></div>
-        <div className="row" style={{ gap: 6 }}>{Array.from({ length: 6 }).map((_, i) => <div key={i} style={{ flex: 1, height: 44, borderRadius: 12, border: '1.5px dashed var(--line)' }} />)}</div>
+      <button className="col" onClick={() => setMode('join')} style={{ background: 'var(--white)', borderRadius: 14, padding: '16px 18px', gap: 12, textAlign: 'left' }}>
+        <div className="row"><span className="grow round" style={{ fontSize: 17, fontWeight: 600, color: 'var(--deep)' }}>{t('用邀请码加入', 'Join with an invite code')}</span><Icon name="chevRight" color="var(--deep)" /></div>
+        <div className="row" style={{ gap: 7 }}>{Array.from({ length: 6 }).map((_, i) => <div key={i} className="center" style={{ flex: 1, height: 46, borderRadius: 10, border: '1px solid var(--olive)' }}>{i === 0 && <span style={{ width: 2, height: 20, background: 'var(--deep)' }} />}</div>)}</div>
       </button>
     </div>
   );

@@ -18,6 +18,7 @@ export interface Api {
   onAuthChange(cb: (uid: string | null) => void): () => void;
   signUp(email: string, password: string, nickname: string, timezone: string): Promise<{ needsConfirm: boolean }>;
   signIn(email: string, password: string): Promise<void>;
+  signInWithGoogle(): Promise<void>;
   signOut(): Promise<void>;
   load(): Promise<AppData>;
   dayBoard(): Promise<Board | null>;
@@ -54,6 +55,7 @@ function friendly(e: unknown): Error {
     'Invalid login credentials': t('邮箱或密码不对', 'Wrong email or password'),
     'User already registered': t('这个邮箱已经注册过，直接登录吧', 'This email is already registered — log in instead'),
     'Email signups are disabled': t('注册暂时关闭了', 'Sign-ups are turned off right now'),
+    'provider is not enabled': t('Google 登录还没开通，先用邮箱登录吧', "Google login isn't set up yet — use email for now"),
   };
   for (const k of Object.keys(map)) if (msg.includes(k)) return new Error(map[k]);
   if (/Password should be/i.test(msg)) return new Error(t('密码至少 6 位', 'Password needs at least 6 characters'));
@@ -90,6 +92,10 @@ function createSupabaseApi(): Api {
     },
     async signIn(email, password) {
       const r = await sb.auth.signInWithPassword({ email, password });
+      if (r.error) throw friendly(r.error);
+    },
+    async signInWithGoogle() {
+      const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
       if (r.error) throw friendly(r.error);
     },
     async signOut() { await sb.auth.signOut(); },

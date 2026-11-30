@@ -47,14 +47,14 @@ export const cssVar = (c: string) => `var(--${c})`;
 export function Avatar({ ch, color, size = 44, ring, ringColor = 'white' }: { ch: string; color: ColorName | string; size?: number; ring?: number; ringColor?: string }) {
   return (
     <div style={{ width: size, height: size, borderRadius: 999, background: cssVar(color), display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
-      fontWeight: 700, fontSize: size * 0.42, color: 'var(--deep)', boxShadow: ring ? `0 0 0 ${ring}px ${cssVar(ringColor)}` : undefined }}>
+      fontWeight: 600, fontSize: size * 0.42, color: 'var(--deep)', fontFamily: 'var(--round)', boxShadow: ring ? `0 0 0 ${ring}px ${cssVar(ringColor)}` : '0 0 0 1px var(--olive)' }}>
       {ch}
     </div>
   );
 }
 
 export function stageOf(fedDays: number): 1 | 2 | 3 { return fedDays >= 14 ? 3 : fedDays >= 5 ? 2 : 1; }
-export const STAGE_NAME = { get 1() { return t('幼年', 'Baby'); }, get 2() { return t('成长期', 'Juvenile'); }, get 3() { return t('成年', 'Grown-up'); } } as Record<1 | 2 | 3, string>;
+export const STAGE_NAME = { get 1() { return t('幼年', 'Young'); }, get 2() { return t('成长期', 'Growing'); }, get 3() { return t('成年', 'Adult'); } } as Record<1 | 2 | 3, string>;
 export const STAGE_AT = { 1: 0, 2: 5, 3: 14 } as const;
 export const SPECIES: { id: Species; name: string }[] = [
   { id: 'frog', get name() { return t('青蛙', 'Frog'); } }, { id: 'cat', get name() { return t('猫', 'Cat'); } },
@@ -108,7 +108,7 @@ export function PetStage({ species, stage, color, accessory, size = 190, petHeig
 }
 
 export function TabBar({ tab, onTab }: { tab: string; onTab: (t: 'group' | 'alarm' | 'pet') => void }) {
-  const items: ['group' | 'alarm' | 'pet', string, string][] = [['group', t('小组', 'Group'), 'users'], ['alarm', t('闹钟', 'Alarm'), 'alarm'], ['pet', t('宠物', 'Buddy'), 'paw']];
+  const items: ['group' | 'alarm' | 'pet', string, string][] = [['group', t('小组', 'Group'), 'users'], ['alarm', t('闹钟', 'Alarm'), 'alarm'], ['pet', t('宠物', 'Pet'), 'paw']];
   return (
     <nav className="tabbar">
       {items.map(([id, label, ic]) => (

@@ -66,6 +66,7 @@ export function createDemoApi(): Api {
     onAuthChange(cb) { authCbs.add(cb); return () => authCbs.delete(cb); },
     async signUp(_e, _p, nickname) { uid = 'me'; profiles[0].nickname = nickname; profiles[0].avatar_char = nickname.slice(0, 1); authCbs.forEach((c) => c(uid)); return { needsConfirm: false }; },
     async signIn() { uid = 'me'; authCbs.forEach((c) => c(uid)); },
+    async signInWithGoogle() { uid = 'me'; authCbs.forEach((c) => c(uid)); },
     async signOut() { uid = null; authCbs.forEach((c) => c(null)); },
     async load(): Promise<AppData> {
       return delay({ profile: profiles[0], group, members: profiles.filter((p) => memberIds.includes(p.id)), pet, lastPet: pet, alarms: alarms.filter((a) => memberIds.includes(a.user_id)) });
