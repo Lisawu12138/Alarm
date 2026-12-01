@@ -12,6 +12,7 @@ import { PetTab } from './screens/Pet';
 import { RecordVoice, LiveWake } from './screens/Voice';
 import { Ringing } from './screens/Ringing';
 import { Settings } from './screens/Settings';
+import { Shakes } from './screens/Shakes';
 import { recentAlarm } from './lib/time';
 import { t, useLang } from './i18n';
 import { audio } from './lib/audio';
@@ -133,6 +134,7 @@ export default function App() {
       {tab === 'pet' && <PetTab />}
       <TabBar tab={tab} onTab={setTab} />
     </>
+  else if (route.name === 'shakes') body = <Shakes />;
   );
 
   return (
