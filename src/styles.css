@@ -141,3 +141,6 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .member-row.hot { background: var(--peach); border: 0; border-radius: 16px; margin-bottom: 2px; }
 .avatar-ring { box-shadow: 0 0 0 1px var(--olive); }
 .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+
+.sway { animation: sway .32s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+@keyframes sway { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
