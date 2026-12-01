@@ -7,7 +7,8 @@ export type Route =
   | { name: 'record'; to: string; kind?: 'morning' | 'favorite' }
   | { name: 'live'; to: string }
   | { name: 'sounds' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'shakes' };
 
 export interface Ctx {
   api: Api;
