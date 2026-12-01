@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useApp } from '../store';
 import { AVATAR_COLORS, Avatar, BackHeader, Icon, Sheet, cssVar } from '../components/ui';
 import { TzSelect } from './Onboard';
+import { useAchievements } from './Shakes';
 import { tzLabel } from '../lib/time';
 import { audio } from '../lib/audio';
 import { setLang, useLang } from '../i18n';
@@ -27,8 +28,7 @@ export function Settings() {
   const [tz, setTz] = useState(me.timezone);
   const [vol, setVol] = useState(me.volume);
   const volT = useRef<number>();
-  const [secs, setSecs] = useState(me.challenge_seconds);
-  const secT = useRef<number>();
+  const [ach] = useAchievements();
 
   const save = async (patch: Parameters<typeof api.updateProfile>[0]) => {
     try { await api.updateProfile(patch); await reload(); setEdit(null); toast(t('已保存', 'Saved')); } catch (e) { toast((e as Error).message); }
@@ -44,7 +44,7 @@ export function Settings() {
       <BackHeader title={t('设置', 'Settings')} onBack={back} />
       <button className="row card strong" style={{ padding: '14px 16px', gap: 14, textAlign: 'left' }} onClick={() => setEdit('nick')}>
         <Avatar ch={me.avatar_char} color={me.avatar_color} size={56} />
-        <span className="col grow" style={{ gap: 2 }}><span className="h3" style={{ fontWeight: 700 }}>{me.nickname}</span><span className="sub">{data.group?.name || t('还没有小组', 'No group yet')}</span></span>
+        <span className="col grow" style={{ gap: 2 }}><span className="h3" style={{ fontWeight: 700 }}>{me.nickname}</span><span className="sub">{data.group?.name || t('还没有小组', 'No group yet')}{ach && ach.current_streak > 0 ? t(` · 连续起床 ${ach.current_streak} 天`, ` · ${ach.current_streak}-day wake-up streak`) : ''}</span></span>
         <Icon name="pencil" size={18} color="var(--muted)" />
       </button>
 
@@ -53,13 +53,6 @@ export function Settings() {
         <Row icon="pencil" label={t('显示名', 'Display name')} right={<span className="sub">{me.nickname}</span>} onClick={() => setEdit('nick')} />
         <Row icon="heart" label={t('头像', 'Avatar')} right={<Avatar ch={me.avatar_char} color={me.avatar_color} size={26} />} onClick={() => setEdit('avatar')} />
         <Row icon="alarm" label={t('我的时区', 'My time zone')} right={<span className="sub">{tzLabel(me.timezone)}</span>} onClick={() => setEdit('tz')} />
-      </div>
-
-      <div className="card strong col" style={{ gap: 10, padding: '14px 16px' }}>
-        <div className="row"><Icon name="vibrate" size={20} color="var(--green)" /><span className="grow" style={{ fontWeight: 500 }}>{t('摇动挑战', 'Shake challenge')}</span><span className="round" style={{ color: 'var(--deep)', fontWeight: 600 }}>{t(`${secs} 秒`, `${secs} sec`)}</span></div>
-        <input type="range" min={15} max={60} step={5} value={secs} style={{ ['--p' as string]: `${((secs - 15) / 45) * 100}%` }}
-          onChange={(e) => { const v = +e.target.value; setSecs(v); clearTimeout(secT.current); secT.current = window.setTimeout(() => api.updateProfile({ challenge_seconds: v }).then(reload), 400); }} />
-        <div className="row" style={{ justifyContent: 'space-between' }}><span className="cap">15s</span><span className="cap">{t('摇满才能关掉闹钟', 'Shake this long to stop the alarm')}</span><span className="cap">60s</span></div>
       </div>
 
       <div className="card strong col" style={{ gap: 12, padding: '14px 16px' }}>
