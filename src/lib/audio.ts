@@ -85,13 +85,14 @@ class AudioEngine {
     return await new Promise<AudioBuffer>((res, rej) => ctx.decodeAudioData(buf.slice(0), res, rej));
   }
 
-  playBuffer(buffer: AudioBuffer, gain = 1) {
+  /** ducked: route through the shake-duck bus (alarm voices); live wake-ups stay full volume */
+  playBuffer(buffer: AudioBuffer, gain = 1, ducked = false) {
     const ctx = this.ensure();
     this.stopVoice();
     return new Promise<void>((resolve) => {
       const s = ctx.createBufferSource(); s.buffer = buffer;
       const g = ctx.createGain(); g.gain.value = gain;
-      s.connect(g); g.connect(this.master!);
+      s.connect(g); g.connect(ducked ? this.duck! : this.master!);
       s.onended = () => { if (this.current === s) this.current = null; resolve(); };
       this.current = s; s.start();
     });

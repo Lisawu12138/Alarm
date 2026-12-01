@@ -112,10 +112,24 @@ export function createDemoApi(): Api {
     async feedings() { return delay(feedings.slice()); },
     async voices() { return delay(voices.slice()); },
     async sendVoice(_b, to, kind, forAlarmAt, ms) { voices.unshift({ id: 'v' + Date.now(), group_id: 'g1', from_user: 'me', to_user: to, kind, storage_path: 'demo', duration_ms: ms, for_alarm_at: forAlarmAt, selected: false, used_at: null, created_at: new Date().toISOString() }); await delay(0); },
-    async voiceAudio() { throw new Error('demo'); },
+    async voiceAudio() { return demoClip(); },
     async updateVoice(id, p) { const v = voices.find((x) => x.id === id); if (v) Object.assign(v, p); },
     async deleteVoice(id) { const i = voices.findIndex((x) => x.id === id); if (i >= 0) voices.splice(i, 1); },
     subscribe(_g, _u, cb) { listeners.add(cb); return () => listeners.delete(cb); },
   };
   return api;
+}
+
+// a short two-note "hello" clip so the demo can play voice messages
+function demoClip(): ArrayBuffer {
+  const rate = 16000, secs = 1.6, n = Math.floor(rate * secs);
+  const buf = new ArrayBuffer(44 + n * 2); const v = new DataView(buf);
+  const w = (o: number, str: string) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const tt = i / rate; const f = tt < 0.8 ? 392 : 523; const env = Math.sin(Math.PI * ((tt % 0.8) / 0.8));
+    v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * f * tt) * env * 0.35 * 32767, true);
+  }
+  return buf;
 }
