@@ -1,19 +1,20 @@
 import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { useApp } from '../store';
-import { Avatar, Dialog, Icon, PetSprite, SegRing, Sheet, stageOf } from '../components/ui';
+import { Avatar, Dialog, Icon, PetSprite, Sheet, stageOf } from '../components/ui';
+import { Shaker } from '../components/Shaker';
 import { TzSelect } from './Onboard';
 import { fmtClock, localTz, minutesSince, tzLabel } from '../lib/time';
 import type { BoardMember } from '../types';
 
 export type MState = { kind: 'done' | 'skipped' | 'ringing' | 'late' | 'upcoming' | 'rest'; text: string; mins: number };
 
-export function memberState(m: BoardMember, now = Date.now()): MState {
+export function memberState(m: BoardMember, now = Date.now(), meId = ''): MState {
   if (!m.scheduled_at) return { kind: 'rest', text: t('今天休息', 'Day off'), mins: 0 };
   const mins = minutesSince(m.scheduled_at, now);
   const own = fmtClock(m.scheduled_at, m.timezone);
   const away = m.timezone !== localTz() ? ` (${tzLabel(m.timezone).split(' · ')[0]})` : '';
-  if (m.status === 'done') return { kind: 'done', text: t(`${fmtClock(m.completed_at!, m.timezone)} 起床${m.shake_seconds ? ` · 摇了 ${m.shake_seconds} 秒` : ''}`, `Up at ${fmtClock(m.completed_at!, m.timezone)}${m.shake_seconds ? ` · Shook for ${m.shake_seconds} sec` : ''}`), mins };
+  if (m.status === 'done') return { kind: 'done', text: t(`${fmtClock(m.completed_at!, m.timezone)} 起床${m.shake_seconds ? ` · 摇了 ${m.shake_seconds} 秒` : ''}`, `Up at ${fmtClock(m.completed_at!, m.timezone)}${m.shake_seconds && m.user_id === meId ? ` · Shook for ${m.shake_seconds} sec` : ''}`), mins };
   if (m.status === 'skipped') return { kind: 'skipped', text: t(`${own} 的闹钟跳过了`, `Skipped the ${own} alarm`), mins };
   if (m.status === 'ringing') return { kind: 'ringing', text: t(`响铃中 · ${Math.max(0, mins)} 分钟`, `Ringing · ${Math.max(0, mins)}m`), mins };
   if (mins >= 0) return { kind: 'late', text: t(`${own}${away} 的闹钟 · 还没动静`, `${own}${away} alarm · no sign yet · ${mins}m`), mins };
@@ -29,17 +30,15 @@ export function GroupHome() {
   const pet = data.pet;
   const me = data.profile;
   const members = board?.members || [];
-  const states = members.map((m) => ({ m, s: memberState(m) }));
+  const states = members.map((m) => ({ m, s: memberState(m, Date.now(), uid) }));
   const parts = states.filter((x) => x.s.kind !== 'rest');
   const done = parts.filter((x) => x.s.kind === 'done').length;
   const waiting = parts.filter((x) => x.s.kind !== 'done' && x.s.kind !== 'skipped').map((x) => x.m.nickname);
   const petName = pet?.name || t('伙伴', 'your companion');
-  const ringSize = 140;
-  const R = (ringSize / 2) * 0.87;
 
   const caption = parts.length === 0 ? t('今天没有人设闹钟', 'No alarms today.')
-    : board?.reward_today ? t(`全组达标，${petName}今天有饭吃了`, `Everyone's up. ${petName} can eat.`)
-    : parts.some((x) => x.s.kind === 'skipped') ? t('今天有人跳过了，没有食物', 'Someone skipped — no food today.')
+    : board?.reward_today ? t(`全组达标，库存 +1 杯蛋白奶昔`, `Everyone's up · +1 protein shake for ${petName}.`)
+    : parts.some((x) => x.s.kind === 'skipped') ? t('今天有人跳过了，没有全员奖励', 'Someone skipped — no group reward today.')
     : waiting.length ? t(`等${waiting.slice(0, 2).join('、')}起床，${petName}就有饭吃`, `When ${waiting.slice(0, 2).join(' & ')}${waiting.length > 2 ? ' & co.' : ''} ${waiting.length > 1 ? 'get' : 'gets'} up, ${petName} can eat.`) : '';
 
   return (
@@ -52,32 +51,31 @@ export function GroupHome() {
         <button onClick={() => go({ name: 'settings' })} aria-label={t('设置', 'Settings')}><Avatar ch={me.avatar_char} color={me.avatar_color} size={38} /></button>
       </div>
 
-      <div className="soft row" style={{ padding: '12px 14px', gap: 14, alignItems: 'center' }}>
-        <div style={{ position: 'relative', width: ringSize, height: ringSize, flex: 'none' }}>
-          <SegRing size={ringSize} thickness={0.06} segments={parts.length ? parts.map((x) => ({
-            color: x.s.kind === 'done' ? 'var(--green)' : x.s.kind === 'skipped' ? 'var(--danger)' : x.s.kind === 'upcoming' ? 'var(--line)' : 'var(--peach)',
-          })) : [{ color: 'var(--line)' }]} />
-          <div style={{ position: 'absolute', left: (ringSize - 80) / 2, top: 88, width: 80, height: 20, borderRadius: '50%', background: 'var(--mint)' }} />
-          {pet && <div className="bob" style={{ position: 'absolute', left: 0, right: 0, top: 36, display: 'flex', justifyContent: 'center' }}>
-            <PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={58} width={76} /></div>}
-          {parts.map((x, i) => {
-            const a = -Math.PI / 2 + ((i + 0.5) * 2 * Math.PI) / parts.length;
-            const s = 22;
-            return <div key={x.m.user_id} style={{ position: 'absolute', left: ringSize / 2 + R * Math.cos(a) - s / 2, top: ringSize / 2 + R * Math.sin(a) - s / 2 }}>
-              <Avatar ch={x.m.avatar_char} color={x.m.avatar_color} size={s} /></div>;
-          })}
-        </div>
-        <div className="col grow" style={{ gap: 4 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--muted)' }}>{t('今日起床', 'Up today')}</div>
-          <div className="row round" style={{ gap: 2, alignItems: 'baseline' }}>
-            <span style={{ fontSize: 54, fontWeight: 600, color: 'var(--deep)', lineHeight: 1 }}>{done}</span>
-            <span style={{ fontSize: 24, fontWeight: 500, color: 'var(--deep)' }}>/{parts.length}</span>
+      <div className="soft row" style={{ padding: '14px 14px 10px', gap: 8, alignItems: 'flex-end' }}>
+        <div className="col" style={{ alignItems: 'center', gap: 0, flex: 'none', width: 170 }}>
+          {/* thought bubble: one shaker per member who needs to get up today */}
+          <div className="row" style={{ gap: 8, padding: '10px 14px', borderRadius: 22, border: '1px solid var(--olive)', background: 'var(--paper)', justifyContent: 'center', flexWrap: 'wrap', maxWidth: 170 }}>
+            {parts.length ? parts.map((x) => <Shaker key={x.m.user_id} skin={x.m.skin || 'classic'} height={parts.length > 4 ? 30 : 40} empty={x.s.kind !== 'done'} />)
+              : <span className="cap">{t('今天休息', 'Day off')}</span>}
           </div>
-          <div style={{ fontSize: 13, lineHeight: 1.5 }}>{caption}</div>
-          <span className="pill ghost" style={{ alignSelf: 'flex-start', fontSize: 12, padding: '3px 10px' }}>
-            <Icon name="bowl" size={13} />{t(`剩 ${g.food_stock} 份`, `${g.food_stock} left`)}</span>
+          <span style={{ width: 12, height: 9, borderRadius: '50%', border: '1px solid var(--olive)', background: 'var(--paper)', margin: '5px 0 0 -6px' }} />
+          <span style={{ width: 7, height: 6, borderRadius: '50%', border: '1px solid var(--olive)', background: 'var(--paper)', margin: '3px 0 0 -14px' }} />
+          <div style={{ position: 'relative', width: 120, height: 74 }}>
+            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 0, height: 16, borderRadius: '50%', background: 'var(--mint)' }} />
+            {pet && <div className="bob" style={{ position: 'absolute', left: 0, right: 0, bottom: 6, display: 'flex', justifyContent: 'center' }}><PetSprite species={pet.species} stage={stageOf(pet.fed_days)} height={60} width={80} /></div>}
+          </div>
+        </div>
+        <div className="col grow" style={{ gap: 4, alignItems: 'center', paddingBottom: 26 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink)' }}>{t('已起床', 'Awake')}</div>
+          <div className="row" style={{ gap: 2, alignItems: 'baseline' }}>
+            <span style={{ fontSize: 58, fontWeight: 500, color: 'var(--deep)', lineHeight: 1 }}>{done}</span>
+            <span style={{ fontSize: 24, fontWeight: 400, color: 'var(--deep)' }}>/{parts.length}</span>
+          </div>
+          <button className="pill ghost" style={{ fontSize: 12, padding: '3px 10px', background: 'var(--white)' }} onClick={() => go({ name: 'shakes' })}>
+            <Shaker skin={me.skin} height={14} />{t(`${g.food_stock} 杯蛋白奶昔`, `${g.food_stock} protein shake${g.food_stock === 1 ? '' : 's'}`)}</button>
         </div>
       </div>
+      {caption && <div className="cap" style={{ marginTop: -4, padding: '0 4px', color: 'var(--ink)' }}>{caption}</div>}
 
       <div className="row" style={{ marginTop: 2 }}><span className="h3 grow">{t('起床状态', 'Wake-up status')}</span>
         <button className="pill line" onClick={() => setInfo(true)}><Icon name="plus" size={14} />{t('邀请', 'Invite')}</button></div>
@@ -85,7 +83,7 @@ export function GroupHome() {
       <div className="col" style={{ gap: 0 }}>
         {states.map(({ m, s }) => {
           const isMe = m.user_id === uid;
-          const canWake = !isMe && (s.kind === 'ringing' || s.kind === 'late') && s.mins >= 5;
+          const canWake = !isMe && (s.kind === 'ringing' || s.kind === 'late') && s.mins >= 3;
           return (
             <div key={m.user_id} className={`member-row ${canWake ? 'hot' : ''}`} style={{ opacity: s.kind === 'rest' ? 0.5 : 1 }}>
               <Avatar ch={m.avatar_char} color={m.avatar_color} size={40} />
@@ -102,9 +100,9 @@ export function GroupHome() {
               </div>
               {canWake ? (
                 <button className="pill" style={{ background: 'var(--orange)', border: '1px solid var(--olive)', borderRadius: 10, color: 'var(--deep)', padding: '8px 12px', fontSize: 14 }} onClick={() => go({ name: 'live', to: m.user_id })}>
-                  <Icon name="mic" size={15} />{t(`叫醒${m.nickname}`, `Wake ${m.nickname}`)}</button>
+                  <Icon name="mic" size={15} />{t('实时叫醒', 'Live wake')}</button>
               ) : !isMe && s.kind !== 'rest' ? (
-                <button className="pill line" style={{ borderRadius: 10, padding: '6px 12px' }} onClick={() => go({ name: 'record', to: m.user_id })}><Icon name="mic" size={14} />{t('录音', 'Record')}</button>
+                <button className="pill" style={{ borderRadius: 10, padding: '6px 12px', background: 'var(--soft)', color: 'var(--deep)' }} onClick={() => go({ name: 'record', to: m.user_id })}><Icon name="mic" size={14} />{t('明早留言', 'Morning message')}</button>
               ) : null}
             </div>
           );
@@ -167,7 +165,7 @@ function GroupInfo({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
-      <button className="btn danger-outline" onClick={() => setConfirmLeave(true)}>{t('退出小组', 'Leave group')}</button>
+      <button className="btn primary square" style={{ background: 'var(--green)', height: 46, fontSize: 16, fontWeight: 500 }} onClick={() => setConfirmLeave(true)}>{t('退出小组', 'Leave group')}</button>
       {confirmLeave && (
         <Dialog onClose={() => setConfirmLeave(false)}>
           <div className="h2">{t(`退出「${g.name}」？`, `Leave "${g.name}"?`)}</div>
