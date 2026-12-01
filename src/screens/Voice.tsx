@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
-import { Avatar, BackHeader, Icon, Seg, Wave } from '../components/ui';
+import { Avatar, BackHeader, Icon, Wave } from '../components/ui';
 import { Recorder, audio } from '../lib/audio';
 import { dayLabel, fmtClock, minutesSince, nextAlarm } from '../lib/time';
 import { memberState } from './Group';
@@ -12,7 +12,7 @@ export function RecordVoice({ to, initialKind }: { to: string; initialKind?: 'mo
   const { api, data, back, toast, reloadVoices } = useApp();
   const who = data.members.find((m) => m.id === to)!;
   const theirNext = nextAlarm(data.alarms.filter((a) => a.user_id === to), who.timezone);
-  const [kind, setKind] = useState<'morning' | 'favorite'>(initialKind || (theirNext ? 'morning' : 'favorite'));
+  const kind: 'morning' | 'favorite' = initialKind || 'morning';
   const [state, setState] = useState<'idle' | 'rec' | 'done'>('idle');
   const [ms, setMs] = useState(0);
   const [level, setLevel] = useState(0);
@@ -63,8 +63,7 @@ export function RecordVoice({ to, initialKind }: { to: string; initialKind?: 'mo
   const when = theirNext ? `${dayLabel(theirNext, who.timezone).split(' · ')[0]} ${fmtClock(theirNext, who.timezone)}` : '';
   return (
     <div className="screen" style={{ paddingBottom: 28, gap: 16 }}>
-      <BackHeader title={t(`给${who.nickname}录一段`, `Record for ${who.nickname}`)} onBack={back} />
-      <Seg value={kind} options={[['morning', t('明早留言', 'Morning message')], ['favorite', t('收藏声音', 'Saved sounds')]]} onChange={setKind} />
+      <BackHeader title={t(`给${who.nickname}录明早留言`, `Morning message for ${who.nickname}`)} onBack={back} />
       <div className="row" style={{ gap: 12, padding: '2px 2px' }}>
         <Avatar ch={who.avatar_char} color={who.avatar_color} size={40} />
         <span className="row grow" style={{ gap: 6, fontSize: 14, color: morningOff ? 'var(--muted)' : 'var(--ink)' }}>
