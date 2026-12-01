@@ -13,7 +13,7 @@ import { RecordVoice, LiveWake } from './screens/Voice';
 import { Ringing } from './screens/Ringing';
 import { Settings } from './screens/Settings';
 import { Shakes } from './screens/Shakes';
-import { recentAlarm } from './lib/time';
+import { localTz, recentAlarm } from './lib/time';
 import { t, useLang } from './i18n';
 import { audio } from './lib/audio';
 import { keepAwake, requestMotionPermission } from './lib/device';
@@ -46,7 +46,14 @@ export default function App() {
   }, []);
 
   const reload = useCallback(async () => {
-    try { setData(await api.load()); } catch (e) { toast((e as Error).message); }
+    try {
+      let d = await api.load();
+      // first Google sign-in: the profile was created without a time zone, so take the browser's
+      let oauth = false;
+      try { oauth = localStorage.getItem('pa_oauth') === '1'; localStorage.removeItem('pa_oauth'); } catch { /* */ }
+      if (oauth && !d.group && d.profile.timezone !== localTz()) { await api.updateProfile({ timezone: localTz() }); d = await api.load(); }
+      setData(d);
+    } catch (e) { toast((e as Error).message); }
   }, [toast]);
   const reloadBoard = useCallback(async () => { try { setBoard(await api.dayBoard()); } catch { /* */ } }, []);
   const reloadVoices = useCallback(async () => { try { setVoices(await api.voices()); } catch { /* */ } }, []);
@@ -127,6 +134,7 @@ export default function App() {
   else if (route.name === 'live') body = <LiveWake to={route.to} />;
   else if (route.name === 'sounds') body = <SoundPicker />;
   else if (route.name === 'settings') body = <Settings />;
+  else if (route.name === 'shakes') body = <Shakes />;
   else body = (
     <>
       {tab === 'group' && <GroupHome />}
@@ -134,7 +142,6 @@ export default function App() {
       {tab === 'pet' && <PetTab />}
       <TabBar tab={tab} onTab={setTab} />
     </>
-  else if (route.name === 'shakes') body = <Shakes />;
   );
 
   return (
