@@ -107,6 +107,7 @@ export interface FinishResult {
   wake_days?: number;
   food_stock: number;
 }
+
 export interface Achievements {
   total_done: number;
   best_streak: number;
