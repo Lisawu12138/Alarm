@@ -1,4 +1,5 @@
 export type Species = 'frog' | 'cat' | 'dog' | 'otter' | 'bear' | 'bunny' | 'bird';
+export type Skin = 'classic' | 'keeper' | 'bloom' | 'frog';
 export type ColorName = 'sun' | 'peach' | 'mint' | 'soft' | 'darkMuted' | 'orange';
 
 export interface Profile {
@@ -11,6 +12,8 @@ export interface Profile {
   challenge_seconds: number;
   allow_live_autoplay: boolean;
   favorite_voice_id: string | null;
+  skin: Skin;
+  tone_alarm_at: string | null; // when equal to an alarm instant, that alarm uses the default tone
 }
 
 export interface Group {
@@ -54,6 +57,7 @@ export interface BoardMember {
   started_at: string | null;
   completed_at: string | null;
   shake_seconds: number | null;
+  skin?: Skin;
 }
 
 export interface Board {
@@ -61,6 +65,7 @@ export interface Board {
   members: BoardMember[];
   reward_today: boolean;
   fed_today: { user_id: string; fed_at: string } | null;
+  top_feeder?: string | null;
 }
 
 export interface Voice {
@@ -98,5 +103,16 @@ export interface FinishResult {
   total: number;
   reward_granted: boolean;
   reward_today: boolean;
+  personal_reward?: boolean;
+  wake_days?: number;
   food_stock: number;
+}
+export interface Achievements {
+  total_done: number;
+  best_streak: number;
+  current_streak: number;
+  group_full_days: number;
+  wake_days: number;
+  skin: Skin;
+  unlocked: Skin[];
 }
