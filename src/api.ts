@@ -1,5 +1,5 @@
 import { createClient, type Session } from '@supabase/supabase-js';
-import type { AlarmDay, Board, Feeding, FinishResult, Group, GroupPreview, Pet, Profile, Voice, Species, ColorName } from './types';
+import type { Achievements, AlarmDay, Board, Skin, Feeding, FinishResult, Group, GroupPreview, Pet, Profile, Voice, Species, ColorName } from './types';
 import { createDemoApi } from './demo';
 import { t } from './i18n';
 
@@ -19,6 +19,10 @@ export interface Api {
   signUp(email: string, password: string, nickname: string, timezone: string): Promise<{ needsConfirm: boolean }>;
   signIn(email: string, password: string): Promise<void>;
   signInWithGoogle(): Promise<void>;
+  sendPhoneCode(phone: string): Promise<void>;
+  verifyPhoneCode(phone: string, code: string): Promise<void>;
+  achievements(): Promise<Achievements>;
+  equipSkin(skin: Skin): Promise<void>;
   signOut(): Promise<void>;
   load(): Promise<AppData>;
   dayBoard(): Promise<Board | null>;
@@ -50,12 +54,15 @@ function friendly(e: unknown): Error {
     code_not_found: t('没有找到这个邀请码', "Couldn't find that invite code"),
     already_has_pet: t('小组已经有伙伴了', 'Your group already has a buddy'),
     already_fed: t('今天已经有人喂过了', 'Someone already fed it today'),
-    no_food: t('库存没有食物了', 'No food left in the pantry'),
+    no_food: t(    no_food: t('库存里没有蛋白奶昔了', 'No protein shakes left in the stash'),
     no_group: t('还没有加入小组', "You haven't joined a group yet"),
     'Invalid login credentials': t('邮箱或密码不对', 'Wrong email or password'),
     'User already registered': t('这个邮箱已经注册过，直接登录吧', 'This email is already registered — log in instead'),
     'Email signups are disabled': t('注册暂时关闭了', 'Sign-ups are turned off right now'),
-    'provider is not enabled': t('Google 登录还没开通，先用邮箱登录吧', "Google login isn't set up yet — use email for now"),
+    'provider is not enabled': t('这种登录方式还没开通，先用邮箱登录吧', "This sign-in method isn't set up yet — use email for now"),
+    'Unsupported phone provider': t('手机号登录还没开通，先用邮箱登录吧', "Phone login isn't set up yet — use email for now"),
+    'Token has expired or is invalid': t('验证码不对或已过期', 'That code is wrong or expired'),
+    skin_locked: t('这个皮肤还没解锁', "That skin isn't unlocked yet"),
   };
   for (const k of Object.keys(map)) if (msg.includes(k)) return new Error(map[k]);
   if (/Password should be/i.test(msg)) return new Error(t('密码至少 6 位', 'Password needs at least 6 characters'));
@@ -95,9 +102,21 @@ function createSupabaseApi(): Api {
       if (r.error) throw friendly(r.error);
     },
     async signInWithGoogle() {
+      try { localStorage.setItem('pa_oauth', '1'); } catch { /* */ }
       const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
       if (r.error) throw friendly(r.error);
     },
+    async sendPhoneCode(phone) {
+      try { localStorage.setItem('pa_oauth', '1'); } catch { /* */ }
+      const r = await sb.auth.signInWithOtp({ phone });
+      if (r.error) throw friendly(r.error);
+    },
+    async verifyPhoneCode(phone, token) {
+      const r = await sb.auth.verifyOtp({ phone, token, type: 'sms' });
+      if (r.error) throw friendly(r.error);
+    },
+    async achievements() { return must(await sb.rpc('my_achievements')) as Achievements; },
+    async equipSkin(skin) { must(await sb.rpc('equip_skin', { p_skin: skin })); },
     async signOut() { await sb.auth.signOut(); },
     async load() {
       const id = (await uid())!;
