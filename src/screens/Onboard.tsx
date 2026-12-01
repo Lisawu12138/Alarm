@@ -72,7 +72,7 @@ export function Onboard() {
       <div className="col" style={{ gap: 8 }}><div className="label">{t('组名', 'Group name')}</div>
         <label className="field"><input value={name} maxLength={20} placeholder={t('比如：早八互助会', 'e.g. Early Birds')} onChange={(e) => setName(e.target.value)} /></label></div>
       <div className="col" style={{ gap: 8 }}><div className="label">{t('小组时区', 'Group time zone')}</div><TzSelect value={tz} onChange={setTz} />
-        <div className="cap" style={{ lineHeight: 1.6 }}>{t('每晚 22:00（按这个时区）结算一天：全组起床就发食物，没人喂伙伴就会饿。之后可以在小组信息里改。', 'Each day closes at 10 PM in this time zone: if everyone wakes up you get food, and if nobody feeds your companion it goes hungry. You can change this later.')}</div></div>
+        <div className="cap" style={{ lineHeight: 1.6 }}>{t('每晚 22:00（按这个时区）结算一天：全组起床就发一杯蛋白奶昔，没人喂伙伴就会饿。之后可以在小组信息里改。', 'Each day closes at 10 PM in this time zone: if everyone wakes up you earn a protein shake, and if nobody feeds your companion it goes hungry. You can change this later.')}</div></div>
       <div className="spacer" />
       <button className="btn mint" disabled={!name.trim() || busy} onClick={() => run(() => api.createGroup(name.trim(), tz))}>{t('创建', 'Create')}</button>
     </div>
