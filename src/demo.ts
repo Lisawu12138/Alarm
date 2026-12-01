@@ -1,13 +1,13 @@
 // In-memory demo backend: open the app with ?demo (or ?demo=fresh to start from sign-up).
 import type { Api, AppData } from './api';
-import type { AlarmDay, Board, Feeding, Group, Pet, Profile, Voice } from './types';
+import type { Achievements, AlarmDay, Board, Feeding, Group, Pet, Profile, Skin, Voice } from './types';
 import { alarmInstants, localTz, zonedParts } from './lib/time';
 
 export function createDemoApi(): Api {
   const fresh = new URLSearchParams(location.search).get('demo') === 'fresh';
   const tz = localTz();
   const P = (id: string, nickname: string, ch: string, color: Profile['avatar_color']): Profile => ({
-    id, nickname, avatar_char: ch, avatar_color: color, timezone: tz, volume: 70, challenge_seconds: 30, allow_live_autoplay: true, favorite_voice_id: null,
+    id, nickname, avatar_char: ch, avatar_color: color, timezone: tz, volume: 70, challenge_seconds: 30, allow_live_autoplay: true, favorite_voice_id: null, skin: 'classic', tone_alarm_at: null,
   });
   let uid: string | null = fresh ? null : 'me';
   const profiles: Profile[] = [P('me', '小满', '满', 'sun'), P('u2', '栗子', '栗', 'peach'), P('u3', '阿鹿', '鹿', 'mint'), P('u4', '周周', '周', 'darkMuted')];
@@ -36,6 +36,9 @@ export function createDemoApi(): Api {
     { id: 'f2', user_id: 'me', group_day: '', fed_at: new Date(now - 2 * 864e5).toISOString() },
   ];
   let fedToday: Board['fed_today'] = null;
+  const skins: Record<string, Skin> = { u2: 'keeper', u3: 'bloom', u4: 'classic' };
+  let wakeDays = 2;
+  const ach: Achievements = { total_done: 7, best_streak: 2, current_streak: 2, group_full_days: 5, wake_days: 2, skin: 'classic', unlocked: ['classic', 'keeper'] };
   let rewardToday = false;
   const voices: Voice[] = [
     { id: 'v1', group_id: 'g1', from_user: 'u2', to_user: 'me', kind: 'morning', storage_path: 'demo', duration_ms: 7000, for_alarm_at: null, selected: false, used_at: null, created_at: new Date(now - 8 * 36e5).toISOString() },
@@ -67,6 +70,10 @@ export function createDemoApi(): Api {
     async signUp(_e, _p, nickname) { uid = 'me'; profiles[0].nickname = nickname; profiles[0].avatar_char = nickname.slice(0, 1); authCbs.forEach((c) => c(uid)); return { needsConfirm: false }; },
     async signIn() { uid = 'me'; authCbs.forEach((c) => c(uid)); },
     async signInWithGoogle() { uid = 'me'; authCbs.forEach((c) => c(uid)); },
+    async sendPhoneCode() { await delay(0); },
+    async verifyPhoneCode() { uid = 'me'; authCbs.forEach((c) => c(uid)); },
+    async achievements() { return delay({ ...ach, skin: profiles[0].skin, wake_days: wakeDays }); },
+    async equipSkin(sk) { if (!ach.unlocked.includes(sk)) throw new Error('这个皮肤还没解锁'); profiles[0].skin = sk; },
     async signOut() { uid = null; authCbs.forEach((c) => c(null)); },
     async load(): Promise<AppData> {
       return delay({ profile: profiles[0], group, members: profiles.filter((p) => memberIds.includes(p.id)), pet, lastPet: pet, alarms: alarms.filter((a) => memberIds.includes(a.user_id)) });
@@ -78,9 +85,9 @@ export function createDemoApi(): Api {
         group_day: '',
         members: memberIds.map((id) => {
           const p = profiles.find((x) => x.id === id)!; const pa = parts.find((x) => x.id === id); const ev = events[id];
-          return { user_id: id, nickname: p.nickname, avatar_char: p.avatar_char, avatar_color: p.avatar_color, timezone: p.timezone, scheduled_at: pa ? new Date(pa.at).toISOString() : null, status: pa && ev ? ev.status : null, started_at: ev?.started_at ?? null, completed_at: ev?.completed_at ?? null, shake_seconds: ev?.shake ?? null };
+          return { user_id: id, nickname: p.nickname, avatar_char: p.avatar_char, avatar_color: p.avatar_color, timezone: p.timezone, scheduled_at: pa ? new Date(pa.at).toISOString() : null, status: pa && ev ? ev.status : null, started_at: ev?.started_at ?? null, completed_at: ev?.completed_at ?? null, shake_seconds: ev?.shake ?? null, skin: id === 'me' ? profiles[0].skin : skins[id] };
         }),
-        reward_today: rewardToday, fed_today: fedToday,
+        reward_today: rewardToday, fed_today: fedToday, top_feeder: 'u2',
       } as Board);
     },
     async createGroup(name, gtz) { group = { id: 'g1', name, invite_code: 'MORN26', timezone: gtz, food_stock: 0, created_by: 'me' }; await delay(0); },
@@ -95,12 +102,19 @@ export function createDemoApi(): Api {
     async startWake() { events.me = { status: 'ringing', started_at: new Date().toISOString(), completed_at: null, shake: null }; emit('wake_events'); },
     async finishWake(_at, status, shake) {
       events.me = { status, started_at: events.me?.started_at || new Date().toISOString(), completed_at: new Date().toISOString(), shake: shake ?? null };
-      if (status === 'done') { events.u3 = { ...events.u3, status: 'done', completed_at: new Date().toISOString() }; }
+      let personal = false;
+      if (status === 'done') {
+        events.u3 = { ...events.u3, status: 'done', completed_at: new Date().toISOString() };
+        wakeDays += 1; ach.total_done += 1; ach.current_streak += 1; ach.best_streak = Math.max(ach.best_streak, ach.current_streak);
+        if (ach.best_streak >= 3 && !ach.unlocked.includes('bloom')) ach.unlocked.push('bloom');
+        if (wakeDays % 3 === 0) { personal = true; if (group) group.food_stock += 1; }
+      }
       const parts = participants(); const done = parts.filter((p) => events[p.id]?.status === 'done').length;
       let granted = false;
       if (done === parts.length && !rewardToday) { rewardToday = true; granted = true; if (group) group.food_stock += 1; }
       emit('wake_events');
-      return { group_day: '', done, total: parts.length, reward_granted: granted, reward_today: rewardToday, food_stock: group?.food_stock ?? 0 };
+      if (granted) ach.group_full_days += 1;
+      return { group_day: '', done, total: parts.length, reward_granted: granted, reward_today: rewardToday, personal_reward: personal, wake_days: wakeDays, food_stock: group?.food_stock ?? 0 };
     },
     async feedPet() {
       if (!group || !pet) throw new Error('还没有伙伴');
