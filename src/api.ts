@@ -54,7 +54,7 @@ function friendly(e: unknown): Error {
     code_not_found: t('没有找到这个邀请码', "Couldn't find that invite code"),
     already_has_pet: t('小组已经有伙伴了', 'Your group already has a buddy'),
     already_fed: t('今天已经有人喂过了', 'Someone already fed it today'),
-    no_food: t(    no_food: t('库存里没有蛋白奶昔了', 'No protein shakes left in the stash'),
+    no_food: t('库存里没有蛋白奶昔了', 'No protein shakes left in the stash'),
     no_group: t('还没有加入小组', "You haven't joined a group yet"),
     'Invalid login credentials': t('邮箱或密码不对', 'Wrong email or password'),
     'User already registered': t('这个邮箱已经注册过，直接登录吧', 'This email is already registered — log in instead'),
